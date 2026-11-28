@@ -33,3 +33,11 @@ __pycache__/
 # Tài liệu nội bộ, không đưa lên repo public
 /PLAN.md
 /docs/tcs_cfg_spec.md
+
+# File tạm của LaTeX
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.toc
