@@ -56,3 +56,17 @@ def test_atm_mask_accepts_aligned_times():
 
     assert atm_time_mask(times_raw, 250).sum() == 250
     assert atm_time_mask(times_raw[50:], 250).sum() == 250
+
+
+def test_atm_prepare_does_not_copy_memmap(tmp_path):
+    """Dữ liệu ATM (giữ đủ 250 mẫu) phải là view của memmap, không chép cả mảng vào RAM."""
+    arr = np.lib.format.open_memmap(
+        tmp_path / "x.npy", mode="w+", dtype=np.float32, shape=(4, 4, 3, 250)
+    )
+    arr[:] = 1.0
+    arr.flush()
+    mm = np.load(tmp_path / "x.npy", mmap_mode="r")
+    times = np.round(np.arange(-50, 250) / 250, 3)
+    x, idx = prepare_eeg(mm, times, ATM, "train")
+    assert x.shape == (16, 3, 250) and np.shares_memory(x, mm)
+    assert idx.tolist() == np.repeat(np.arange(4), 4).tolist()

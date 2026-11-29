@@ -85,8 +85,7 @@ ATM = Protocol(
     selection="last_epoch_and_mean_last10",
     paper_selection="best_test_accuracy",
     notes=(
-        "Loss = 0.99 * ClipLoss(ảnh) + 0.01 * ClipLoss(text). "
-        "Test k-way: 2, 4, 10, 50, 100, 200."
+        "Loss = 0.99 * ClipLoss(ảnh) + 0.01 * ClipLoss(text). Test k-way: 2, 4, 10, 50, 100, 200."
     ),
 )
 
@@ -140,7 +139,9 @@ def prepare_eeg(
     rule = protocol.train_repeats if part == "train" else protocol.test_repeats
     x = np.asarray(data, dtype=np.float32)
     if protocol.time_rule == "atm":
-        x = x[..., atm_time_mask(times, x.shape[-1])]
+        mask = atm_time_mask(times, x.shape[-1])
+        if not mask.all():  # với file THINGS-EEG2 mặt nạ giữ đủ 250 mẫu: tránh chép 4 GB
+            x = x[..., mask]
     elif protocol.time_rule != "all":
         raise ValueError(protocol.time_rule)
     n_img, n_rep = x.shape[:2]
