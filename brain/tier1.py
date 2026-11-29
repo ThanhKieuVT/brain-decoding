@@ -19,11 +19,17 @@ __all__ = ["Condition", "METRICS", "per_item_scores", "evaluate", "summarize_prr
 
 @dataclass
 class Condition:
-    """Embedding dự đoán của một điều kiện. ``items`` là chỉ số ảnh hợp lệ (mặc định: tất cả)."""
+    """Embedding dự đoán của một điều kiện. ``items`` là chỉ số ảnh hợp lệ (mặc định: tất cả).
+
+    ``source``: chỉ số ảnh có tín hiệu đã tạo ra từng dòng của ``pred`` (cùng thứ tự với
+    ``pred``), ví dụ mảng donor của shuf-w hay hoán vị của shuf-x. Bỏ trống nghĩa là tín
+    hiệu của chính ảnh đó, hoặc tín hiệu không đến từ ảnh nào (null).
+    """
 
     name: str
     pred: np.ndarray
     items: np.ndarray | None = None
+    source: np.ndarray | None = None
     k: int | None = None
     seed: int = 0
     extra: dict = field(default_factory=dict)
@@ -33,24 +39,34 @@ def _chance_topk(n: int, k: int) -> float:
     return k / n
 
 
-# tên metric -> (hàm(pred, target, groups) trả điểm theo ảnh, hàm(n) trả mức ngẫu nhiên)
+# tên metric -> (hàm(pred, target, groups, source) trả điểm theo ảnh, hàm(n) trả mức ngẫu nhiên)
 METRICS = {
-    "twoway_pearson": (lambda p, t, g: two_way_identification(p, t, "pearson"), lambda n: 0.5),
-    "twoway_cosine": (lambda p, t, g: two_way_identification(p, t, "cosine"), lambda n: 0.5),
-    "twoway_within_cat": (
-        lambda p, t, g: two_way_identification(p, t, "cosine", groups=g),
+    "twoway_pearson": (
+        lambda p, t, g, s: two_way_identification(p, t, "pearson", source=s),
         lambda n: 0.5,
     ),
-    "top1": (lambda p, t, g: topk_retrieval(p, t, 1), lambda n: _chance_topk(n, 1)),
-    "top5": (lambda p, t, g: topk_retrieval(p, t, 5), lambda n: _chance_topk(n, 5)),
+    "twoway_cosine": (
+        lambda p, t, g, s: two_way_identification(p, t, "cosine", source=s),
+        lambda n: 0.5,
+    ),
+    "twoway_within_cat": (
+        lambda p, t, g, s: two_way_identification(p, t, "cosine", groups=g, source=s),
+        lambda n: 0.5,
+    ),
+    "top1": (lambda p, t, g, s: topk_retrieval(p, t, 1), lambda n: _chance_topk(n, 1)),
+    "top5": (lambda p, t, g, s: topk_retrieval(p, t, 5), lambda n: _chance_topk(n, 5)),
 }
 
 
 def per_item_scores(
-    pred: np.ndarray, target: np.ndarray, groups: np.ndarray, metrics: list[str]
+    pred: np.ndarray,
+    target: np.ndarray,
+    groups: np.ndarray,
+    metrics: list[str],
+    source: np.ndarray | None = None,
 ) -> dict[str, np.ndarray]:
     """Điểm theo từng ảnh. Mọi metric tính trên cùng tập ứng viên là toàn bộ ``target``."""
-    return {m: METRICS[m][0](pred, target, groups) for m in metrics}
+    return {m: METRICS[m][0](pred, target, groups, source) for m in metrics}
 
 
 def evaluate(
@@ -71,14 +87,20 @@ def evaluate(
     rows = []
     for c in conditions:
         pred = c.pred
-        items = np.arange(target.shape[0]) if c.items is None else np.asarray(c.items)
-        if pred.shape[0] != target.shape[0]:
+        n = target.shape[0]
+        items = np.arange(n) if c.items is None else np.asarray(c.items)
+        source = np.arange(n)
+        if pred.shape[0] != n:
             if real is None:
                 raise ValueError(f"{c.name}: thiếu điều kiện 'real' để lấp các ảnh bị loại")
             full = real.pred.copy()
             full[items] = pred
             pred = full
-        scores = per_item_scores(pred, target, groups, metrics)
+            if c.source is not None:
+                source[items] = c.source
+        elif c.source is not None:
+            source = np.asarray(c.source)
+        scores = per_item_scores(pred, target, groups, metrics, source)
         for m, v in scores.items():
             for i in items:
                 rows.append((image_ids[i], c.name, c.k, m, float(v[i]), c.seed))

@@ -54,6 +54,7 @@ def two_way_identification(
     target: np.ndarray,
     metric: str = "pearson",
     groups: np.ndarray | None = None,
+    source: np.ndarray | None = None,
 ) -> np.ndarray:
     """Two-way identification theo từng ảnh; mức ngẫu nhiên là 0,5.
 
@@ -61,6 +62,11 @@ def two_way_identification(
     rồi lấy tỉ lệ thắng (hoà tính 0,5). Nếu có ``groups``, chỉ so với j cùng nhóm
     (two-way với ảnh nhiễu cùng category); ảnh không có bạn cùng nhóm, hoặc có nhãn âm,
     nhận NaN.
+
+    ``source[j]`` là chỉ số ảnh có tín hiệu não đã tạo ra ``pred_j`` (với tín hiệu thật,
+    ``source[j] = j``). Khi tín hiệu bị xáo, ``pred_j`` có thể chính là dự đoán từ tín hiệu
+    thật của ảnh i; so sánh i với j khi đó luôn thua và kéo điểm xuống dưới 0,5. Vì vậy
+    các cặp (i, j) có ``source[j] == i`` bị bỏ khỏi nhóm so sánh.
     """
     c = similarity_matrix(target, pred, metric)
     n = c.shape[0]
@@ -73,6 +79,11 @@ def two_way_identification(
             raise ValueError("groups phải có một nhãn cho mỗi ảnh")
         mask &= g[:, None] == g[None, :]
         mask &= (g >= 0)[:, None]
+    if source is not None:
+        src = np.asarray(source)
+        if src.shape != (n,):
+            raise ValueError("source phải có một chỉ số cho mỗi dự đoán")
+        mask &= src[None, :] != np.arange(n)[:, None]
     counts = mask.sum(axis=1)
     scores = np.where(mask, wins, 0.0).sum(axis=1)
     out = np.full(n, np.nan)

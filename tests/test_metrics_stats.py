@@ -80,3 +80,25 @@ def test_stats_helpers():
     assert r == pytest.approx(0.5)
     _, p = paired_wilcoxon(np.arange(20.0), np.arange(20.0) + 1)
     assert p < 0.001
+
+
+def test_within_category_twoway_with_source_is_at_chance():
+    """Dưới shuf-w, bỏ cặp có dự đoán lấy từ tín hiệu của chính ảnh đó thì điểm về 0,5."""
+    from brain.controls import apply_donor, shuffle_within_category
+
+    rng = np.random.default_rng(0)
+    n_cat, per = 20, 4
+    groups = np.repeat(np.arange(n_cat), per)
+    centers = rng.standard_normal((n_cat, 64)) * 3
+    target = centers[groups] + rng.standard_normal((n_cat * per, 64))
+    real = target + 0.3 * rng.standard_normal(target.shape)  # decoder rất tốt
+    naive, fixed = [], []
+    for s in range(30):
+        d = shuffle_within_category(groups, np.random.default_rng(s))
+        x, keep = apply_donor(real, d)
+        naive.append(np.nanmean(two_way_identification(x, target, "cosine", groups=groups)))
+        fixed.append(
+            np.nanmean(two_way_identification(x, target, "cosine", groups=groups, source=d[keep]))
+        )
+    assert np.mean(naive) < 0.42  # bị kéo xuống vì có cặp luôn thua
+    assert abs(np.mean(fixed) - 0.5) < 0.03

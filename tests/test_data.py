@@ -111,3 +111,24 @@ def test_open_split_aligns_uncropped_times(tmp_path):
     assert sp.time_slice(0.1, 0.5).data.shape[-1] == 100
     with pytest.raises(ValueError):
         align_times(times, 240)
+
+
+def test_parent_policy_collapses_nested_categories(tmp_path):
+    """bird ⊂ animal (mọi bird đều là animal); apple thuộc food và fruit với fruit ⊂ food."""
+    (tmp_path / "cat.tsv").write_text(
+        "animal\tbird\tfood\tfruit\ttool\n"
+        "1\t0\t0\t0\t0\n1\t1\t0\t0\t0\n0\t0\t1\t1\t0\n0\t0\t1\t0\t0\n0\t0\t0\t0\t1\n1\t0\t1\t0\t0\n"
+    )
+    (tmp_path / "meta.tsv").write_text(
+        "Word\tuniqueID\ncat\tcat\ncrow\tcrow\napple\tapple\nbread\tbread\nfork\tfork\ncrab\tcrab\n"
+    )
+    from brain.data.categories import category_parents
+
+    names, mapping = load_category27(tmp_path / "cat.tsv", tmp_path / "meta.tsv")
+    assert category_parents(mapping) == {"bird": "animal", "fruit": "food"}
+    ids = ["cat", "crow", "apple", "bread", "fork", "crab"]
+    labels, _ = assign_categories(ids, names, mapping, multi="parent")
+    a, f, t = names.index("animal"), names.index("food"), names.index("tool")
+    assert labels.tolist() == [a, a, f, f, t, MULTI_CATEGORY]
+    labels_ex, _ = assign_categories(ids, names, mapping, multi="exclude")
+    assert labels_ex[1] == MULTI_CATEGORY and labels_ex[2] == MULTI_CATEGORY
