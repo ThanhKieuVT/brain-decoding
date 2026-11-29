@@ -107,7 +107,31 @@ def open_split(subject_dir: str | Path, split: str, mmap: bool = True) -> EEGSpl
     data = np.load(d / f"{split}_eeg.npy", mmap_mode="r" if mmap else None)
     if list(data.shape) != meta["shape"]:
         raise ValueError(f"{d}: kích thước {data.shape} khác meta {meta['shape']}")
-    return EEGSplit(data, meta["ch_names"], np.asarray(meta["times"]))
+    times = align_times(np.asarray(meta["times"]), data.shape[-1])
+    return EEGSplit(data, meta["ch_names"], times)
+
+
+# Code tiền xử lý của NICE (a7709d8) và ATM (49cb3a2), preprocessing_utils.py: epoch từ
+# -0,2 đến 1,0 s, rồi ``sorted_data[:, :, :, 50:]`` bỏ 50 mẫu đầu (đoạn trước kích thích),
+# nhưng ``times`` được lưu là bản chưa cắt. Vì vậy dữ liệu ứng với ``times[50:]``.
+TIMES_CROP_OFFSET = 50
+
+
+def align_times(times: np.ndarray, n_samples: int) -> np.ndarray:
+    """Trả về trục thời gian có cùng độ dài với dữ liệu.
+
+    Chỉ chấp nhận hai trường hợp đã biết: ``times`` đã khớp, hoặc ``times`` là bản chưa cắt
+    dài hơn đúng 50 mẫu như file của NICE và ATM. Trường hợp khác thì báo lỗi.
+    """
+    times = np.asarray(times)
+    if times.shape[0] == n_samples:
+        return times
+    if times.shape[0] == n_samples + TIMES_CROP_OFFSET:
+        return times[TIMES_CROP_OFFSET:]
+    raise ValueError(
+        f"times có {times.shape[0]} giá trị, dữ liệu có {n_samples} mẫu thời gian; "
+        "không khớp với cách cắt đã biết."
+    )
 
 
 def average_repeats(

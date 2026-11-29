@@ -26,7 +26,7 @@ def test_atm_prepare_separates_train_repeats_and_masks_time():
 
 def test_atm_time_mask_rejects_length_mismatch():
     with pytest.raises(ValueError, match="Cần kiểm tra"):
-        atm_time_mask(np.arange(250) / 250 - 0.2, n_samples=250)
+        atm_time_mask(np.arange(260) / 250 - 0.2, n_samples=250)
     m = atm_time_mask(np.linspace(-0.2, 1.2, 300), n_samples=250)
     assert m.sum() < 250
 
@@ -48,3 +48,11 @@ def test_kway_top1():
         [kway_top1(rng.standard_normal((200, 200)), c2, 2, rng).mean() for _ in range(20)]
     )
     assert abs(acc - 0.5) < 0.05
+
+
+def test_atm_mask_accepts_aligned_times():
+    times_raw = np.round(np.arange(-50, 250) / 250, 3)
+    from brain.protocols import atm_time_mask
+
+    assert atm_time_mask(times_raw, 250).sum() == 250
+    assert atm_time_mask(times_raw[50:], 250).sum() == 250

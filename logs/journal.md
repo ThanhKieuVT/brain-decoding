@@ -18,3 +18,9 @@
 - Kết quả: `pytest -q` đạt 34/34.
 - Phát hiện: NICE rút seed ngẫu nhiên không ghi lại, ATM không đặt seed, nên chỉ tái tạo được quy trình, không tái tạo được đúng con số. ATM cắt `times[50:]` làm mặt nạ cho trục thời gian 250 mẫu; cần kiểm tra trên file thật.
 - Vấn đề còn lại: float32 cho 10 subject cần khoảng 52 GB trên Drive.
+
+## 2026-11-29 · T12 chuẩn bị: kết quả notebook 00 trên sub-01
+- Dữ liệu sub-01: train (16540, 4, 63, 250), test (200, 80, 63, 250), float32; sai số đổi kiểu lớn nhất 3,8e-6. Chuyển đổi mất khoảng 6 phút, RAM đỉnh 11,85 GB (cần High-RAM).
+- `times` trong file gốc dài 300 (−0,2 đến 0,996 s) nhưng dữ liệu chỉ có 250 mẫu: code tiền xử lý NICE/ATM cắt `[..., 50:]` mà không cắt `times`. Đã sửa `open_split` để căn trục thời gian; dữ liệu ứng với 0–0,996 s. Mặt nạ của ATM giữ đủ 250 mẫu, nên NICE và ATM dùng cùng cửa sổ thời gian.
+- Category (bảng manual): bỏ concept nhiều category còn 115/200 ảnh cho shuf-w. Gộp nhóm con vào nhóm cha theo quan hệ bao hàm trên toàn bộ 1.854 concept (bird, insect ⊂ animal; dessert, fruit, vegetable ⊂ food) còn 151/200. Chờ chị chọn.
+- Notebook 01 trên embedding ATM công bố: top-1 29,5%; PRR two-way của shuf-w 0,42. Two-way trong cùng category dưới shuf-w thấp hơn mức ngẫu nhiên do ảnh cho tín hiệu nằm trong nhóm so sánh; chờ chị chọn cách sửa.

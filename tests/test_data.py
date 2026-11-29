@@ -93,3 +93,21 @@ def test_find_condition_dirs(tmp_path):
             (tmp_path / "x" / split / f"{i:05d}_c{i}").mkdir(parents=True)
     found = find_condition_dirs(tmp_path, expected=(3, 2))
     assert found[3].name == "training_images" and found[2].name == "test_images"
+
+
+def test_open_split_aligns_uncropped_times(tmp_path):
+    """File gốc của NICE/ATM lưu times dài 300 cho dữ liệu 250 mẫu (đã bỏ 50 mẫu đầu)."""
+    import json
+
+    from brain.data.things_eeg2 import align_times, open_split
+
+    times = np.round(np.arange(-50, 250) / 250, 3)  # -0,2 đến 0,996 s
+    data = np.zeros((2, 1, 3, 250), dtype=np.float32)
+    np.save(tmp_path / "test_eeg.npy", data)
+    meta = {"shape": list(data.shape), "ch_names": ["a", "b", "c"], "times": times.tolist()}
+    (tmp_path / "test_meta.json").write_text(json.dumps(meta))
+    sp = open_split(tmp_path, "test")
+    assert sp.times.shape[0] == 250 and sp.times[0] == 0.0 and abs(sp.times[-1] - 0.996) < 1e-9
+    assert sp.time_slice(0.1, 0.5).data.shape[-1] == 100
+    with pytest.raises(ValueError):
+        align_times(times, 240)

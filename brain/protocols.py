@@ -115,9 +115,13 @@ def atm_time_mask(times: np.ndarray, n_samples: int, start: float = 0.0, end: fl
 
     ATM áp mặt nạ có độ dài ``len(times) - 50`` lên trục thời gian của dữ liệu. Phép này chỉ
     hợp lệ khi độ dài khớp; nếu không khớp thì báo lỗi để kiểm tra lại dữ liệu thật,
-    thay vì đoán.
+    thay vì đoán. Nhận cả ``times`` chưa cắt (dài hơn dữ liệu 50 mẫu, như file gốc) lẫn
+    ``times`` đã căn theo dữ liệu (như ``open_split`` trả về).
     """
-    t = np.asarray(times)[50:]
+    t = np.asarray(times)
+    if t.shape[0] != n_samples:
+        # times chưa cắt, như trong file gốc; ATM tự cắt times[50:]
+        t = t[50:]
     if t.shape[0] != n_samples:
         raise ValueError(
             f"ATM cắt times[50:] còn {t.shape[0]} giá trị, nhưng dữ liệu có {n_samples} mẫu "
