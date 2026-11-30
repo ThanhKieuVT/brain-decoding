@@ -26,3 +26,9 @@
 - Notebook 01 trên embedding ATM công bố: top-1 29,5%; PRR two-way của shuf-w 0,42. Two-way trong cùng category dưới shuf-w thấp hơn mức ngẫu nhiên do ảnh cho tín hiệu nằm trong nhóm so sánh; chờ chị chọn cách sửa.
 - Chị chốt (29/11): category dùng cách `parent` (151/200 ảnh cho shuf-w); two-way bỏ cặp (i, j) khi dự đoán j lấy từ tín hiệu của chính ảnh i (`source` trong `Condition`). Test mô phỏng: cách cũ cho dưới 0,42, cách mới về 0,50 ± 0,03. Cập nhật notebook 00 và 01.
 - T12: thêm `brain/decoders/eeg_models.py` (NICE, ATM-S chép từ code gốc), `brain/decoders/train_eeg.py` (vòng train gốc, seed cố định; ATM báo cáo epoch cuối và trung bình 10 epoch cuối) và `colab/P1_EEG_02_train.ipynb`. Phát hiện: đích test "tâm concept" của NICE cần bộ ảnh THINGS đầy đủ và bước tính trung bình không có trong code công bố; tạm chấm NICE bằng ảnh đã xem, chờ chị quyết.
+
+## 2026-11-30 · T12: kết quả train lại sub-01, seed 0
+- ATM-S train lại: epoch cuối (40) top-1 21,0%, top-5 52,5%; trung bình 10 epoch cuối 21,3% / 50,5%. k-way (epoch cuối): 2-way 93,5%, 4-way 83%, 10-way 72,5%, 50-way 41%, 100-way 31%.
+- Thấp hơn embedding ATM công bố của chính sub-01 (29,5% / 62,5%) khoảng 8,5 điểm top-1. Nguyên nhân chưa rõ: bản công bố chọn checkpoint theo độ chính xác test, và mới có 1 seed. Chưa kết luận.
+- NICE train lại (checkpoint loss val nhỏ nhất, epoch 72; đích là ảnh đã xem): 15,5% / 42,0%. Nằm giữa số của bài NICE (13,8 / 39,5, trung bình 10 người, đích là tâm concept) và số NICE chạy lại trong bài ATM (19–21,5).
+- Việc tiếp: đo top-1 từng epoch trong 10 epoch cuối (chỉ để báo cáo), chạy thêm seed 1 và 2.
