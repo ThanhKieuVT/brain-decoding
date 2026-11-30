@@ -117,3 +117,27 @@ def test_retrieval_topk_perfect_and_chance():
         np.random.default_rng(1).standard_normal((200, 64)),
     )
     assert r[1].mean() < 0.05
+
+
+def test_nice_batch_order_matches_dataloader():
+    """Chỉ số từ DataLoader(arange) giống thứ tự của DataLoader(TensorDataset) cũ."""
+    n, bs, seed = 2503, 1000, 0
+    x = torch.arange(n) * 10
+    old = torch.utils.data.DataLoader(
+        torch.utils.data.TensorDataset(x),
+        batch_size=bs,
+        shuffle=True,
+        generator=torch.Generator().manual_seed(seed),
+    )
+    new = torch.utils.data.DataLoader(
+        torch.arange(n),
+        batch_size=bs,
+        shuffle=True,
+        generator=torch.Generator().manual_seed(seed),
+    )
+    for _ in range(3):  # nhiều epoch: trạng thái generator phải đi cùng nhau
+        batches_old = [b[0] for b in old]
+        batches_new = [x[b] for b in new]
+        assert len(batches_old) == len(batches_new)
+        for a, b in zip(batches_old, batches_new, strict=True):
+            assert torch.equal(a, b)

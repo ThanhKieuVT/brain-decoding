@@ -102,10 +102,13 @@ def train_nice(
     model = NiceEncoder().to(device)
     model.apply(nice_weights_init)
     opt = torch.optim.Adam(model.parameters(), lr=lr, betas=(0.5, 0.999))
-    xt = torch.as_tensor(train_x, dtype=torch.float32)
-    it = torch.as_tensor(train_img, dtype=torch.float32)
+    # Dữ liệu train (khoảng 1 GB) nằm sẵn trên thiết bị. DataLoader chỉ sinh chỉ số, với
+    # cùng generator, nên thứ tự batch giống hệt DataLoader(TensorDataset, shuffle=True) cũ
+    # nhưng không phải gom từng mẫu trên CPU.
+    xt = torch.as_tensor(np.asarray(train_x), dtype=torch.float32, device=device)
+    it = torch.as_tensor(np.asarray(train_img), dtype=torch.float32, device=device)
     loader = torch.utils.data.DataLoader(
-        torch.utils.data.TensorDataset(xt, it),
+        torch.arange(len(xt)),
         batch_size=batch_size,
         shuffle=True,
         generator=torch.Generator().manual_seed(seed),
@@ -116,8 +119,9 @@ def train_nice(
     for e in range(epochs):
         model.train()
         losses = []
-        for xb, ib in loader:
-            loss = nice_loss(model(xb.to(device)), ib.to(device))
+        for bi in loader:
+            bi = bi.to(device)
+            loss = nice_loss(model(xt[bi]), it[bi])
             opt.zero_grad()
             loss.backward()
             opt.step()

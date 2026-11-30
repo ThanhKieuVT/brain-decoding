@@ -32,3 +32,4 @@
 - Thấp hơn embedding ATM công bố của chính sub-01 (29,5% / 62,5%) khoảng 8,5 điểm top-1. Nguyên nhân chưa rõ: bản công bố chọn checkpoint theo độ chính xác test, và mới có 1 seed. Chưa kết luận.
 - NICE train lại (checkpoint loss val nhỏ nhất, epoch 72; đích là ảnh đã xem): 15,5% / 42,0%. Nằm giữa số của bài NICE (13,8 / 39,5, trung bình 10 người, đích là tâm concept) và số NICE chạy lại trong bài ATM (19–21,5).
 - Việc tiếp: đo top-1 từng epoch trong 10 epoch cuối (chỉ để báo cáo), chạy thêm seed 1 và 2.
+- NICE seed 0 mất 29,8 phút (ước lượng ban đầu 3–10 phút). Loss val thấp nhất phẳng từ epoch 60 đến 110 (5,49–5,50), sau đó tăng: overfit. Nguyên nhân chậm: DataLoader gom từng mẫu trên CPU. Đã chuyển dữ liệu train lên GPU, giữ nguyên thứ tự batch (có test so với DataLoader cũ).
