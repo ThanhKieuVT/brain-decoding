@@ -141,3 +141,37 @@ def test_nice_batch_order_matches_dataloader():
         assert len(batches_old) == len(batches_new)
         for a, b in zip(batches_old, batches_new, strict=True):
             assert torch.equal(a, b)
+
+
+def _fake_atm_repo(root, layout):
+    """Repo ATM giả với một trong hai cấu trúc thư mục; mỗi module chỉ có tên lớp cần import."""
+    base = root / ("Retrieval" if layout == "retrieval" else "models")
+    (base / "subject_layers").mkdir(parents=True)
+    tag = f"'{layout}'"
+    (base / "loss.py").write_text(f"class ClipLoss:\n    src = {tag}\n")
+    files = {
+        "Embed.py": ["DataEmbedding"],
+        "SelfAttention_Family.py": ["AttentionLayer", "FullAttention"],
+        "Transformer_EncDec.py": ["Encoder", "EncoderLayer"],
+    }
+    for f, classes in files.items():
+        body = "".join(f"class {c}:\n    src = {tag}\n" for c in classes)
+        (base / "subject_layers" / f).write_text(body)
+    if layout == "models":
+        (base / "__init__.py").write_text("")
+        (base / "subject_layers" / "__init__.py").write_text("")
+    return root
+
+
+def test_load_atm_modules_both_layouts(tmp_path):
+    from brain.decoders.eeg_models import load_atm_modules
+
+    old = load_atm_modules(_fake_atm_repo(tmp_path / "old", "retrieval"))
+    new = load_atm_modules(_fake_atm_repo(tmp_path / "new", "models"))
+    old_again = load_atm_modules(tmp_path / "old")  # đổi qua lại trong cùng một phiên
+    assert old["layout"] == "retrieval" and new["layout"] == "models"
+    assert old["DataEmbedding"].src == "retrieval" and old["ClipLoss"].src == "retrieval"
+    assert new["DataEmbedding"].src == "models" and new["Encoder"].src == "models"
+    assert old_again["DataEmbedding"].src == "retrieval"
+    with pytest.raises(FileNotFoundError):
+        load_atm_modules(tmp_path)

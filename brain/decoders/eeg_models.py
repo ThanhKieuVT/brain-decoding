@@ -4,10 +4,11 @@ Nguồn (commit ghi trong ``third_party/VERSIONS.md``):
 - NICE @ a7709d8, ``nice_stand.py``: ``PatchEmbedding``, ``Enc_eeg``, ``Proj_eeg``,
   ``weights_init_normal``. ``Rearrange`` của einops được thay bằng phép đổi trục tương
   đương (không có tham số), để không cần einops.
-- ATM @ 49cb3a2, ``Retrieval/ATMS_retrieval.py``: ``Config``, ``iTransformer``,
-  ``PatchEmbedding``, ``Proj_eeg``, ``ATMS``. Các lớp con (``DataEmbedding``, ``Encoder``,
-  ``FullAttention``, ``ClipLoss``) được import thẳng từ repo ATM đã clone, qua
-  ``load_atm_modules``.
+- ATM @ c892f70 (``ATM_PAPER_COMMIT``), ``Retrieval/ATMS_retrieval.py``: ``Config``,
+  ``iTransformer``, ``PatchEmbedding``, ``Proj_eeg``, ``ATMS``. Phần này giống hệt ở 49cb3a2.
+  Các lớp con (``DataEmbedding``, ``Encoder``, ``FullAttention``, ``ClipLoss``) được import
+  thẳng từ repo ATM đã clone, qua ``load_atm_modules``. Giữa c892f70 và 49cb3a2, các lớp con
+  chỉ khác nhau ở positional embedding trong ``DataEmbedding`` (xem ``ATM_PAPER_COMMIT``).
 
 Hai chi tiết của code gốc được giữ nguyên vì ảnh hưởng đến kết quả:
 - NICE: ``logit_scale`` không nằm trong optimizer, nên cố định ở 1/0,07. ``Proj_img`` trả về
@@ -31,6 +32,7 @@ __all__ = [
     "NICE_LOGIT_SCALE",
     "load_atm_modules",
     "build_atms",
+    "ATM_PAPER_COMMIT",
 ]
 
 NICE_LOGIT_SCALE = 1 / 0.07  # exp(log(1/0,07)), tham số không được tối ưu trong NICE
@@ -106,17 +108,52 @@ def nice_weights_init(m: nn.Module) -> None:
         init.constant_(m.bias.data, 0.0)
 
 
+ATM_PAPER_COMMIT = "c892f7033f84cbc24e2808a23eaedf13320a48ee"
+"""Bản sớm nhất còn trên GitHub (12/2025). Ở bản này ``DataEmbedding`` chỉ cộng positional
+embedding khi có ``x_mark``; ATM-S truyền ``x_mark=None`` nên không có positional embedding.
+Từ commit 61fc9c3 (24/12/2025) positional embedding luôn được cộng. Dự án dùng bản này vì nó
+gần nhất với code đã tạo ra số trong bài báo."""
+
+
 def load_atm_modules(atm_repo: str | Path) -> dict:
-    """Import các lớp con của ATM từ repo đã clone (cần ``einops`` và ``reformer_pytorch``)."""
-    root = str(Path(atm_repo).resolve())
-    if root not in sys.path:
-        sys.path.insert(0, root)
-    from models.loss import ClipLoss
-    from models.subject_layers.Embed import DataEmbedding
-    from models.subject_layers.SelfAttention_Family import AttentionLayer, FullAttention
-    from models.subject_layers.Transformer_EncDec import Encoder, EncoderLayer
+    """Import các lớp con của ATM từ repo đã clone (cần ``einops`` và ``reformer_pytorch``).
+
+    Nhận cả hai cấu trúc thư mục:
+    - bản cũ (``ATM_PAPER_COMMIT``): ``Retrieval/loss.py``, ``Retrieval/subject_layers/``;
+    - bản mới (từ 22c84ad): ``models/loss.py``, ``models/subject_layers/``.
+    Khoá ``"layout"`` trong kết quả cho biết đã nạp bản nào.
+    """
+    repo = Path(atm_repo).resolve()
+    if (repo / "Retrieval" / "subject_layers").is_dir():
+        layout, root, pkg = "retrieval", repo / "Retrieval", ""
+    elif (repo / "models" / "subject_layers").is_dir():
+        layout, root, pkg = "models", repo, "models."
+    else:
+        raise FileNotFoundError(f"Không thấy subject_layers trong {repo}")
+    # Xoá module cùng tên đã nạp từ bản khác, để không trộn hai phiên bản trong một phiên chạy.
+    for name in list(sys.modules):
+        if name.split(".")[0] in {"models", "subject_layers", "loss", "utils"}:
+            mod_file = getattr(sys.modules[name], "__file__", None) or ""
+            if not mod_file.startswith(str(root)):
+                del sys.modules[name]
+    for p in (str(repo), str(repo / "Retrieval")):
+        while p in sys.path:
+            sys.path.remove(p)
+    sys.path.insert(0, str(root))
+    import importlib
+
+    def get(mod, attr):
+        return getattr(importlib.import_module(pkg + mod), attr)
+
+    ClipLoss = get("loss", "ClipLoss")
+    DataEmbedding = get("subject_layers.Embed", "DataEmbedding")
+    AttentionLayer = get("subject_layers.SelfAttention_Family", "AttentionLayer")
+    FullAttention = get("subject_layers.SelfAttention_Family", "FullAttention")
+    Encoder = get("subject_layers.Transformer_EncDec", "Encoder")
+    EncoderLayer = get("subject_layers.Transformer_EncDec", "EncoderLayer")
 
     return {
+        "layout": layout,
         "ClipLoss": ClipLoss,
         "DataEmbedding": DataEmbedding,
         "AttentionLayer": AttentionLayer,
