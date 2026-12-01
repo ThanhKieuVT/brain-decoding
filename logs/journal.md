@@ -43,3 +43,8 @@
 - ATM-S @c892f70, seed 1: epoch cuối top-1 18,0%, top-5 46,0%; trung bình 10 epoch cuối 18,35% / 47,65%. k-way (epoch cuối): 2-way 92,5%, 4-way 85,5%, 10-way 66,5%, 50-way 38,5%, 100-way 23,5%. Train ATM mất 23,3 phút.
 - NICE seed 1 (checkpoint loss val nhỏ nhất, epoch 80; đích là ảnh đã xem): 14,5% / 41,5%.
 - So với seed 0 (ATM 19,05% trung bình 10 epoch cuối; NICE 15,5% và 17,0% ở hai lần chạy): hai seed chênh dưới 1 điểm với ATM và 1–2,5 điểm với NICE, đều nhỏ hơn sai số chuẩn khoảng 2,8 điểm. Khoảng cách tới embedding ATM công bố (29,5%) vẫn khoảng 11 điểm, không do seed. Còn seed 2.
+
+## 2026-12-01 · T12: kết quả sub-01, seed 2 và tổng hợp ba seed
+- ATM-S @c892f70, seed 2: epoch cuối 20,0% / 47,5%; trung bình 10 epoch cuối 19,1% / 45,0%. k-way (epoch cuối): 2-way 92,5%, 4-way 82%, 10-way 64,5%, 50-way 41%, 100-way 23,5%. NICE seed 2 (epoch 88): 14,5% / 39,5%.
+- Ba seed, ATM-S @c892f70: epoch cuối top-1 19,0 ± 1,0 (18,0–20,0), top-5 45,8; trung bình 10 epoch cuối top-1 18,8 ± 0,4, top-5 45,7. NICE (lần chạy đầu của mỗi seed): top-1 14,8 (14,5–15,5), top-5 41,0. ATM hơn NICE khoảng 4 điểm top-1 ở cả ba seed.
+- Độ dao động giữa các seed (khoảng 1 điểm) nhỏ hơn sai số chuẩn do 200 ảnh test (khoảng 2,8 điểm). Khoảng cách tới embedding ATM công bố của sub-01 (29,5% / 62,5%) là khoảng 10,5 điểm top-1, không giải thích được bằng seed. Chọn epoch tốt nhất trên test chỉ giải thích khoảng 3–4 điểm.
